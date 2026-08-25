@@ -1,0 +1,70 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  googleId  String   @unique
+  name      String
+  email     String   @unique
+  avatar    String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senders Sender[]
+
+  @@map("users")
+}
+
+model Sender {
+  id        String   @id @default(uuid())
+  email     String
+  userId    String
+  createdAt DateTime @default(now())
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scheduledEmails ScheduledEmail[]
+
+  // Same user can't add the identical sender address twice.
+  @@unique([userId, email])
+  @@index([userId])
+  @@map("senders")
+}
+
+enum EmailStatus {
+  queued
+  sent
+  failed
+  rescheduled
+}
+
+model ScheduledEmail {
+  id            String      @id @default(uuid())
+  senderId      String
+  recipient     String
+  subject       String      @db.VarChar(998) // RFC 2822 header line length
+  body          String      @db.LongText
+  scheduledAt   DateTime // effective time this send is currently targeted for
+  delayMs       Int // min delay between sends, as configured at creation time
+  hourlyLimit   Int // per-sender hourly cap, as configured at creation time
+  status        EmailStatus @default(queued)
+  bullJobId     String?     @unique // deterministic: tied to this row's id
+  attempts      Int         @default(0)
+  lastError     String?     @db.Text
+  sentAt        DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  sender Sender @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([senderId])
+  @@index([status])
+  @@index([scheduledAt])
+  @@map("scheduled_emails")
+}

@@ -1,0 +1,44 @@
+version: "3.9"
+
+# Only infra services (MySQL + Redis) live in Docker.
+# Backend and frontend run locally with `npm run dev` per the assignment brief.
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: email-scheduler-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: email_scheduler
+      MYSQL_USER: scheduler
+      MYSQL_PASSWORD: schedulerpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: email-scheduler-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    # AOF persistence so delayed/queued BullMQ jobs survive a redis container
+    # restart too, not just the Node process.
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_data:
+  redis_data:
