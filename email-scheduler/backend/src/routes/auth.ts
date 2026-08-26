@@ -42,10 +42,16 @@ router.post("/auth/google", async (req, res) => {
 
   const token = signSession({ userId: user.id });
 
+  const isCrossSite = env.nodeEnv === "production" || !env.frontendOrigin.includes("localhost");
+
   res.cookie(env.cookieName, token, {
     httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: "lax",
+    // Codespaces forwards frontend/backend to different subdomains, which
+    // browsers treat as cross-site — SameSite=Lax would silently block
+    // the cookie from being sent back on API calls. SameSite=None
+    // requires Secure, which Codespaces' https forwarding satisfies.
+    secure: isCrossSite,
+    sameSite: isCrossSite ? "none" : "lax",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 
