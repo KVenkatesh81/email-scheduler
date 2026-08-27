@@ -12,7 +12,6 @@ import { env } from "../config/env";
 export const redis = process.env.REDIS_URL
   ? new IORedis(process.env.REDIS_URL, {
       maxRetriesPerRequest: null,
-      family: 0,
       retryStrategy: (times) => Math.min(times * 200, 2000),
     })
   : new IORedis({
@@ -22,6 +21,9 @@ export const redis = process.env.REDIS_URL
       maxRetriesPerRequest: null,
     });
 
-redis.on("error", (err) => {
-  console.error("[redis] connection error:", err.message);
+redis.on("error", (err: any) => {
+  console.error(
+    "[redis] connection error:",
+    err?.message || err?.code || JSON.stringify(err?.errors ?? err) || String(err)
+  );
 });
